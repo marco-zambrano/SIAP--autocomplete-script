@@ -31,7 +31,7 @@
   // ======================================================
   //  CONFIGURACIÓN - EDITA AQUÍ LOS VALORES QUE CAMBIAN POCO
   // ======================================================
-  const LOTE_DEFAULT = 'S0200426'; // <-- cambia este valor cuando cambie el N° de Lote
+  const LOTE_DEFAULT = 'S0100726'; // <-- cambia este valor cuando cambie el N° de Lote
 
   // Estos 3 totales son los mismos que B30 (Total Harina), B31 (Total Aceite) y
   // B32 (Total Materia Prima) de tu Excel. El rendimiento se calcula a partir de
@@ -196,20 +196,27 @@
     #siap-panel h3 { margin: 0 0 8px 0; font-size: 14px; color: #17a2b8; cursor: move; }
     #siap-panel label { display:block; margin-top:8px; font-weight:bold; }
     #siap-panel input { width: 100%; box-sizing: border-box; padding: 4px; margin-top:2px; }
-    #siap-panel .rend-row { display:flex; gap:6px; }
-    #siap-panel .rend-row > div { flex:1; }
+    #siap-panel .peso-input { font-size: 15px; padding: 6px; font-weight:bold; }
+    #siap-panel .totales-row { display:flex; gap:6px; }
+    #siap-panel .totales-row > div { flex:1; }
+    #siap-panel .total-input { background: #f0f0f0; color: #888; font-size:12px; }
+    #siap-panel .fecha-row { display:flex; gap:6px; align-items:flex-end; }
+    #siap-panel .fecha-row > div:first-child { flex:1; }
+    #siap-panel .fecha-row button {
+      width: auto; margin-top:0; padding: 4px 8px; font-size:11px;
+      background:#6c757d; color:#fff; border:none; border-radius:5px;
+      cursor:pointer; white-space:nowrap; font-weight:normal;
+    }
     #siap-preview { margin-top:10px; background:#f1f9fb; border:1px solid #cdeef3; border-radius:6px; padding:6px; }
     #siap-preview b { color:#0d6efd; }
     #siap-panel button {
       width: 100%; margin-top: 8px; padding: 7px; border: none; border-radius: 6px;
       color: #fff; font-weight: bold; cursor: pointer;
     }
-    .siap-total-amounts { color: #00fff; }
     #siap-btn-harina { background: #e0a800; }
     #siap-btn-aceite { background: #17a2b8; }
     #siap-btn-clear { background: #aaa; font-weight: normal; font-size: 11px; padding: 5px; }
     #siap-msg { margin-top:6px; font-size:12px; min-height:14px; }
-    #siap-fecha-note { margin-top:8px; font-size:11px; color:#b02a00; }
     .siap-highlight { outline: 3px solid #ff4d4f !important; animation: siap-pulse 1s ease-out 4; }
     @keyframes siap-pulse {
       0% { box-shadow: 0 0 0 0 rgba(255,77,79,.7); }
@@ -233,24 +240,27 @@
     <input id="siap-lote" type="text" placeholder="Ej. S0100726">
 
     <label>Peso Total</label>
-    <input id="siap-peso" type="text" placeholder="Ej. 1090,32">
+    <input id="siap-peso" class="peso-input" type="text" placeholder="Ej. 1090,32">
 
-    <div class="rend-row">
-      <div class="siap-total-amounts">
+    <div class="totales-row">
+      <div>
         <label>Total Harina</label>
-        <input id="siap-total-h" type="text">
+        <input id="siap-total-h" class="total-input" type="text">
       </div>
-      <div class="siap-total-amounts">
+      <div>
         <label>Total Aceite</label>
-        <input id="siap-total-a" type="text">
+        <input id="siap-total-a" class="total-input" type="text">
       </div>
     </div>
-    <label>Total Materia Prima</label>
-    <input id="siap-total-mp" type="text">
+    <input id="siap-total-mp" type="text" style="display:none;">
+
+    <label>Fecha de Producción</label>
+    <div class="fecha-row">
+      <div><input id="siap-fecha" type="text" placeholder="dd/mm/aaaa"></div>
+      <button id="siap-btn-fecha">📅 Aplicar</button>
+    </div>
 
     <div id="siap-preview">Cantidad Harina: <b id="siap-prev-h">-</b><br>Cantidad Aceite: <b id="siap-prev-a">-</b></div>
-
-    <div id="siap-fecha-note">⚠️ Recuerda seleccionar tú mismo la fecha en el calendario (misma fecha para ambos productos).</div>
 
     <button id="siap-btn-harina">1️⃣ Rellenar HARINA (1ª tarjeta)</button>
     <button id="siap-btn-aceite">2️⃣ Rellenar ACEITE (2ª tarjeta)</button>
@@ -283,6 +293,44 @@
   });
 
   document.getElementById('siap-btn-clear').addEventListener('click', clearState);
+
+  // ---- Aplicar fecha a todos los campos de fecha visibles en la página ----
+  function applyFecha() {
+    resetMsgs();
+    const raw = document.getElementById('siap-fecha').value.trim();
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) {
+      return showMsg('Formato de fecha inválido. Usa dd/mm/aaaa (ej. 10/07/2026).', false);
+    }
+
+    // Campos de fecha: el fijo (1ª tarjeta) y los dinámicos (2ª tarjeta en adelante)
+    const fechasFijas = document.querySelectorAll('#TXT_FEC_PRO');
+    const fechasDin  = document.querySelectorAll('[clone-origin="TXT_FEC_DIN"]');
+    const todos = [...fechasFijas, ...fechasDin];
+
+    if (todos.length === 0) return showMsg('No se encontró ningún campo de fecha en la página.', false);
+
+    todos.forEach((el) => {
+      // Setear valor nativo para que React/frameworks lo detecten
+      const proto = Object.getPrototypeOf(el);
+      const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (descriptor && descriptor.set) descriptor.set.call(el, raw);
+      else el.value = raw;
+
+      // El campo tiene onchange="fechaValida(this)" — lo disparamos directamente
+      el.dispatchEvent(new Event('input',  { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('blur',   { bubbles: true }));
+
+      // Por si el sitio usa jQuery para el handler del calendario
+      if (window.jQuery) {
+        try { window.jQuery(el).trigger('change'); } catch(e) { /* noop */ }
+      }
+    });
+
+    showMsg(`✅ Fecha ${raw} aplicada a ${todos.length} campo(s).`, true);
+  }
+
+  document.getElementById('siap-btn-fecha').addEventListener('click', applyFecha);
 
   let currentMsgs = [];
   function resetMsgs() {
@@ -374,10 +422,8 @@
     if (descField) setNativeValue(descField, descripcion);
     if (cantField) setNativeValue(cantField, String(cantidad));
 
-    highlightField(getField('fecha', which));
-
     saveState();
-    showMsg(`✅ Listo: ${nombreProd} (${which === 'first' ? '1ª' : '2ª'} tarjeta) → Cantidad Producida = ${cantidad}. Falta la fecha (resaltada) y revisar antes de enviar.`, true);
+    showMsg(`✅ Listo: ${nombreProd} (${which === 'first' ? '1ª' : '2ª'} tarjeta) → Cantidad = ${cantidad}. Aplica la fecha y revisa antes de enviar.`, true);
   }
 
   document.getElementById('siap-btn-harina').addEventListener('click', () => fillProducto('harina'));
