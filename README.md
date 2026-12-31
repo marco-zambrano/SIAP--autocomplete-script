@@ -1,5 +1,7 @@
 # SIAP Autofill — Userscript para automatizar formularios de producción
 
+![Portada de SIAP Autofill](docs/portada.webp)
+
 Script de **Tampermonkey/Greasemonkey** que elimina la captura manual repetitiva en el formulario de producción de **Harina y Aceite de Pescado** del sistema SIAP. Con solo ingresar el **peso total**, calcula y rellena automáticamente las cantidades, pesos y demás campos de cada producto, igual que lo hacía antes una hoja de Excel.
 
 Nunca envía el formulario por sí solo: la persona siempre revisa y confirma.
